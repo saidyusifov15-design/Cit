@@ -1,0 +1,306 @@
+-- [crez] SHADOW CONTROL PANEL v2
+-- RU: Неоновая панель управления для собственной игры Roblox
+-- RU: Вставить в StarterPlayer > StarterPlayerScripts > LocalScript
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- RU: Создаём RemoteEvent, если он ещё не существует
+local remote = ReplicatedStorage:FindFirstChild("ShadowPanelEvent")
+
+if not remote then
+    remote = Instance.new("RemoteEvent")
+    remote.Name = "ShadowPanelEvent"
+    remote.Parent = ReplicatedStorage
+end
+
+local colors = {
+    background = Color3.fromRGB(12, 14, 24),
+    card = Color3.fromRGB(22, 26, 42),
+    accent = Color3.fromRGB(115, 85, 255),
+    accent2 = Color3.fromRGB(50, 220, 255),
+    text = Color3.fromRGB(235, 235, 255),
+    muted = Color3.fromRGB(135, 145, 175),
+    off = Color3.fromRGB(48, 52, 70)
+}
+
+local features = {
+    {"ESP", "Подсветка персонажей"},
+    {"AIM_ASSIST", "Помощь при наведении на NPC"},
+    {"HITBOX", "Хитбоксы тренировочных NPC"},
+    {"SPEED", "Скорость персонажа"},
+    {"TELEPORT", "Телепорт на базу"},
+    {"HIGH_JUMP", "Усиленный прыжок"},
+    {"SHIELD", "Защитный режим"},
+    {"NIGHT_VISION", "Ночное зрение"},
+    {"FLY_MODE", "Полёт по карте"},
+    {"NOCLIP", "Режим тестирования стен"},
+    {"INFINITE_STAMINA", "Бесконечная выносливость"},
+    {"RADAR", "Мини-карта объектов"},
+    {"GHOST_MODE", "Скрытность от NPC"},
+    {"DOUBLE_JUMP", "Двойной прыжок"},
+    {"FREE_CAMERA", "Свободная камера"},
+    {"RESET_SETTINGS", "Сброс настроек"}
+}
+
+local states = {}
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ShadowControlPanel"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = playerGui
+
+-- Основная панель
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.fromOffset(350, 510)
+main.Position = UDim2.new(0.5, -175, 0.5, -255)
+main.BackgroundColor3 = colors.background
+main.BorderSizePixel = 0
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 18)
+
+local outline = Instance.new("UIStroke")
+outline.Color = colors.accent
+outline.Thickness = 1.5
+outline.Transparency = 0.15
+outline.Parent = main
+
+-- Заголовок
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 90)
+header.BackgroundColor3 = Color3.fromRGB(18, 20, 35)
+header.BorderSizePixel = 0
+header.Parent = main
+
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 18)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 0, 38)
+title.Position = UDim2.fromOffset(18, 12)
+title.BackgroundTransparency = 1
+title.Text = "SHADOW CONTROL"
+title.TextColor3 = colors.text
+title.Font = Enum.Font.GothamBold
+title.TextSize = 21
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -30, 0, 22)
+subtitle.Position = UDim2.fromOffset(18, 51)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "APOCALYPSE  /  GAME SYSTEM"
+subtitle.TextColor3 = colors.accent2
+subtitle.Font = Enum.Font.GothamMedium
+subtitle.TextSize = 10
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.Parent = header
+
+-- Кнопка закрытия
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.fromOffset(32, 32)
+closeButton.Position = UDim2.new(1, -44, 0, 15)
+closeButton.BackgroundColor3 = colors.card
+closeButton.Text = "×"
+closeButton.TextColor3 = Color3.fromRGB(255, 110, 145)
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 24
+closeButton.Parent = header
+
+Instance.new("UICorner", closeButton).CornerRadius = UDim.new(0, 9)
+
+-- Статус
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -30, 0, 25)
+status.Position = UDim2.fromOffset(15, 95)
+status.BackgroundTransparency = 1
+status.Text = "● SYSTEM ONLINE"
+status.TextColor3 = Color3.fromRGB(80, 235, 155)
+status.Font = Enum.Font.GothamBold
+status.TextSize = 11
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = main
+
+-- Список функций
+local list = Instance.new("ScrollingFrame")
+list.Name = "FeatureList"
+list.Size = UDim2.new(1, -24, 1, -140)
+list.Position = UDim2.fromOffset(12, 125)
+list.BackgroundTransparency = 1
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 4
+list.ScrollBarImageColor3 = colors.accent
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.Parent = main
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 8)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local function createToggle(id, description, order)
+    local row = Instance.new("Frame")
+    row.Name = id
+    row.Size = UDim2.new(1, -6, 0, 58)
+    row.BackgroundColor3 = colors.card
+    row.BorderSizePixel = 0
+    row.LayoutOrder = order
+    row.Parent = list
+
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 11)
+
+    local rowStroke = Instance.new("UIStroke")
+    rowStroke.Color = colors.accent
+    rowStroke.Transparency = 0.85
+    rowStroke.Thickness = 1
+    rowStroke.Parent = row
+
+    local name = Instance.new("TextLabel")
+    name.Size = UDim2.new(0.65, 0, 0, 24)
+    name.Position = UDim2.fromOffset(12, 6)
+    name.BackgroundTransparency = 1
+    name.Text = id
+    name.TextColor3 = colors.text
+    name.Font = Enum.Font.GothamBold
+    name.TextSize = 12
+    name.TextXAlignment = Enum.TextXAlignment.Left
+    name.Parent = row
+
+    local info = Instance.new("TextLabel")
+    info.Size = UDim2.new(0.72, 0, 0, 20)
+    info.Position = UDim2.fromOffset(12, 31)
+    info.BackgroundTransparency = 1
+    info.Text = description
+    info.TextColor3 = colors.muted
+    info.Font = Enum.Font.Gotham
+    info.TextSize = 9
+    info.TextXAlignment = Enum.TextXAlignment.Left
+    info.Parent = row
+
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.fromOffset(55, 28)
+    button.Position = UDim2.new(1, -67, 0.5, -14)
+    button.BackgroundColor3 = colors.off
+    button.Text = "OFF"
+    button.TextColor3 = colors.muted
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 10
+    button.AutoButtonColor = false
+    button.Parent = row
+
+    Instance.new("UICorner", button).CornerRadius = UDim.new(1, 0)
+
+    states[id] = false
+
+    button.Activated:Connect(function()
+        if id == "RESET_SETTINGS" then
+            for featureId, _ in pairs(states) do
+                states[featureId] = false
+            end
+
+            for _, item in ipairs(list:GetChildren()) do
+                if item:IsA("Frame") then
+                    local toggle = item:FindFirstChildOfClass("TextButton")
+                    if toggle then
+                        toggle.Text = "OFF"
+                        toggle.TextColor3 = colors.muted
+                        toggle.BackgroundColor3 = colors.off
+                    end
+                end
+            end
+
+            remote:FireServer("RESET_SETTINGS", true)
+            status.Text = "● SETTINGS RESET"
+            return
+        end
+
+        states[id] = not states[id]
+        local active = states[id]
+
+        button.Text = active and "ON" or "OFF"
+        button.TextColor3 = active and Color3.new(1, 1, 1) or colors.muted
+
+        TweenService:Create(button, TweenInfo.new(0.18), {
+            BackgroundColor3 = active and colors.accent or colors.off
+        }):Play()
+
+        TweenService:Create(rowStroke, TweenInfo.new(0.18), {
+            Transparency = active and 0.25 or 0.85
+        }):Play()
+
+        status.Text = active and "● " .. id .. " ENABLED"
+            or "● " .. id .. " DISABLED"
+
+        -- RU: Сервер должен проверять права игрока и допустимость команды
+        remote:FireServer(id, active)
+    end)
+end
+
+for index, feature in ipairs(features) do
+    createToggle(feature[1], feature[2], index)
+end
+
+layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    list.CanvasSize = UDim2.new(
+        0, 0,
+        0, layout.AbsoluteContentSize.Y + 8
+    )
+end)
+
+-- Перетаскивание панели мышью
+local dragging = false
+local dragStart
+local startPosition
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        dragStart = input.Position
+        startPosition = main.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+
+        main.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- Скрытие панели
+closeButton.Activated:Connect(function()
+    main.Visible = false
+end)
+
+-- RU: RightShift открывает или скрывает панель на ПК
+UserInputService.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Enum.KeyCode.RightShift then
+        main.Visible = not main.Visible
+    end
+end)
